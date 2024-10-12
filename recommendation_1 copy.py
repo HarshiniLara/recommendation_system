@@ -1,5 +1,3 @@
-import psutil
-from time import time
 import pandas as pd
 import numpy as np
 import tensorflow as tf
@@ -13,7 +11,6 @@ from constants import (
     avg_headcount_bin, avg_revenue_bin, avg_stage_frequency, stage_frequency_ratio, 
     lead_count_threshold, top_k, days_limit
 )
-
 
 class Preprocessor:
     def __init__(self, categorical_columns, numerical_columns):
@@ -78,8 +75,7 @@ class TwoTowerRecommendationModel(tfrs.models.Model):
         self.fit(train_dataset, epochs=epochs)
         return self
     
-    @staticmethod
-    def recommend_items_for_new_user(new_user, self, ohe_leads, scaler_leads, item_embeddings, item_details, user_count_dict, threshold = lead_count_threshold, top_k = top_k):
+    def recommend_items_for_new_user(self, new_user, ohe_leads, scaler_leads, item_embeddings, item_details, user_count_dict):
         new_user_df = pd.DataFrame([new_user])
         new_user_categorical = ohe_leads.transform(new_user_df[[source, stage]])
         new_user_numerical = scaler_leads.transform(new_user_df[[headcount, annual_revenue]])
@@ -106,7 +102,7 @@ class TwoTowerRecommendationModel(tfrs.models.Model):
             }
 
             if top_positions_filled < top_k:
-                if current_user_count <= threshold:
+                if current_user_count <= lead_count_threshold:
                     top_recommendations.append(item_data)
                     top_positions_filled += 1
                 else:
@@ -120,80 +116,83 @@ class TwoTowerRecommendationModel(tfrs.models.Model):
         final_recommendations = top_recommendations + general_recommendations[:top_k - len(top_recommendations)]
         return pd.DataFrame(final_recommendations)
 
-def filter_latest_unique_days(df, timestamp_col='Timestamp', days_limit=days_limit):
-    df[timestamp_col] = pd.to_datetime(df[timestamp_col])
-    df_sorted = df.sort_values(by=timestamp_col, ascending=False)
+class Utility:
+    def __init__(self):
+        pass
+    def filter_latest_unique_days(self, df, timestamp_col='Timestamp', days_limit=days_limit):
+        df[timestamp_col] = pd.to_datetime(df[timestamp_col])
+        df_sorted = df.sort_values(by=timestamp_col, ascending=False)
 
-    unique_days = set()
-    filtered_rows = []
+        unique_days = set()
+        filtered_rows = []
 
-    for _, row in df_sorted.iterrows():
-        current_day = row[timestamp_col].date()
-        if current_day not in unique_days:
-            unique_days.add(current_day)
-        filtered_rows.append(row)
-        if len(unique_days) == days_limit:
-            break
-    df_filtered = pd.DataFrame(filtered_rows)
-    return df_filtered[['AccountID', sales_rep_id, timestamp_col]]
+        for _, row in df_sorted.iterrows():
+            current_day = row[timestamp_col].date()
+            if current_day not in unique_days:
+                unique_days.add(current_day)
+            filtered_rows.append(row)
+            if len(unique_days) == days_limit:
+                break
+        df_filtered = pd.DataFrame(filtered_rows)
+        return df_filtered[['AccountID', sales_rep_id, timestamp_col]]
 
-def get_item_user_counts(df, timestamp_col='Timestamp', days_limit=days_limit):
-    df_filtered = filter_latest_unique_days(df, timestamp_col, days_limit)
-    unique_activities = df_filtered[['AccountID', sales_rep_id]].drop_duplicates()
+    def get_item_user_counts(self, df, timestamp_col='Timestamp', days_limit=days_limit):
+        df_filtered = self.filter_latest_unique_days(df, timestamp_col, days_limit)
+        unique_activities = df_filtered[['AccountID', sales_rep_id]].drop_duplicates()
 
-    user_count_per_item = unique_activities.groupby(sales_rep_id).size().reset_index(name='LeadCount')
-    user_count_dict = user_count_per_item.set_index(sales_rep_id)['LeadCount'].to_dict()
+        user_count_per_item = unique_activities.groupby(sales_rep_id).size().reset_index(name='LeadCount')
+        user_count_dict = user_count_per_item.set_index(sales_rep_id)['LeadCount'].to_dict()
 
-    return user_count_dict
+        return user_count_dict
 
-def collect_user_feedback(recommended_items):
-    feedback_dict = {}
-    print("Provide feedback for the recommended items:")
+    def collect_user_feedback(self, recommended_items):
+        feedback_dict = {}
+        print("Provide feedback for the recommended items:")
 
-    for idx, row in recommended_items.iterrows():
-        print(f"\nsales_rep_id: {row[sales_rep_id]}, department: {row[department]}, LeadCount: {row['LeadCount']}")
-        while True: 
-            try:
-                feedback = input(f"Enter feedback for sales_rep_id {row[sales_rep_id]} (leave blank to skip): ")
-                if feedback.strip() != "":
-                    feedback_dict[idx] = float(feedback)
-                else:
-                    feedback_dict[idx] = None
-                break  
-            except ValueError:
-                print("Invalid input. Please provide a numeric value.")
-    return feedback_dict
+        for idx, row in recommended_items.iterrows():
+            print(f"\nsales_rep_id: {row[sales_rep_id]}, department: {row[department]}, LeadCount: {row['LeadCount']}")
+            while True: 
+                try:
+                    feedback = input(f"Enter feedback for sales_rep_id {row[sales_rep_id]} (leave blank to skip): ")
+                    if feedback.strip() != "":
+                        feedback_dict[idx] = float(feedback)
+                    else:
+                        feedback_dict[idx] = None
+                    break  
+                except ValueError:
+                    print("Invalid input. Please provide a numeric value.")
+        return feedback_dict
 
-def automate_feedback_and_update_gradients(new_user, recommended_items, model, ohe_users, scaler_users, item_data, ohe_items, scaler_items, item_data_tensor):
-    user_feedback = collect_user_feedback(recommended_items)
-    new_user_df = pd.DataFrame([new_user])
-    new_user_categorical = ohe_users.transform(new_user_df[[source, stage]])
-    new_user_numerical = scaler_users.transform(new_user_df[[headcount, annual_revenue]])
-    new_user_combined = np.hstack([new_user_numerical, new_user_categorical])
-    new_user_combined_tensor = tf.convert_to_tensor(new_user_combined, dtype=tf.float32)
+    def automate_feedback_and_update_gradients(self, new_user, recommended_items, model, ohe_users, scaler_users, item_data, ohe_items, scaler_items, item_data_tensor):
+        user_feedback = self.collect_user_feedback(recommended_items)
+        new_user_df = pd.DataFrame([new_user])
+        new_user_categorical = ohe_users.transform(new_user_df[[source, stage]])
+        new_user_numerical = scaler_users.transform(new_user_df[[headcount, annual_revenue]])
+        new_user_combined = np.hstack([new_user_numerical, new_user_categorical])
+        new_user_combined_tensor = tf.convert_to_tensor(new_user_combined, dtype=tf.float32)
 
-    for item_idx, feedback in user_feedback.items():
-        if feedback is not None:
-            item_id = recommended_items.iloc[item_idx][sales_rep_id]
-            item_row = item_data[item_data[sales_rep_id] == item_id]
+        for item_idx, feedback in user_feedback.items():
+            if feedback is not None:
+                item_id = recommended_items.iloc[item_idx][sales_rep_id]
+                item_row = item_data[item_data[sales_rep_id] == item_id]
 
-            item_categorical = ohe_items.transform(item_row[[department, sales_rep_id, avg_headcount_bin, avg_revenue_bin]])
-            item_numerical = scaler_items.transform(item_row[[years_of_experience, avg_stage_frequency, stage_frequency_ratio]])
+                item_categorical = ohe_items.transform(item_row[[department, sales_rep_id, avg_headcount_bin, avg_revenue_bin]])
+                item_numerical = scaler_items.transform(item_row[[years_of_experience, avg_stage_frequency, stage_frequency_ratio]])
 
-            item_combined = np.hstack([item_numerical, item_categorical])
-            item_combined_tensor = tf.convert_to_tensor(item_combined, dtype=tf.float32)
+                item_combined = np.hstack([item_numerical, item_categorical])
+                item_combined_tensor = tf.convert_to_tensor(item_combined, dtype=tf.float32)
 
-            with tf.GradientTape() as tape:
-                cosine_similarity = model((new_user_combined_tensor, item_combined_tensor))
+                with tf.GradientTape() as tape:
+                    cosine_similarity = model((new_user_combined_tensor, item_combined_tensor))
 
-                mse_loss = tf.keras.losses.MeanSquaredError()
-                loss = mse_loss(tf.convert_to_tensor([[feedback]], dtype=tf.float32), cosine_similarity)
+                    mse_loss = tf.keras.losses.MeanSquaredError()
+                    loss = mse_loss(tf.convert_to_tensor([[feedback]], dtype=tf.float32), cosine_similarity)
 
-            gradients = tape.gradient(loss, model.trainable_variables)
-            model.optimizer.apply_gradients(zip(gradients, model.trainable_variables))
+                gradients = tape.gradient(loss, model.trainable_variables)
+                model.optimizer.apply_gradients(zip(gradients, model.trainable_variables))
 
-            print(f"Updated model for sales_rep_id {item_id} with feedback: {feedback}")
-    return model.item_embedding(item_data_tensor)
+                print(f"Updated model for sales_rep_id {item_id} with feedback: {feedback}")
+        return model.item_embedding(item_data_tensor)
     
 if __name__ == '__main__':
     account_data = pd.read_csv('Account_data.csv')
@@ -293,11 +292,11 @@ if __name__ == '__main__':
     test_dataset = tf.data.Dataset.from_tensor_slices((test_user_features, test_item_features, test_data['interaction']))
     test_dataset = test_dataset.batch(32)
 
-    #main code after data cleaning process starts here
     model = TwoTowerRecommendationModel(
         user_input=train_user_features,
         item_input=train_item_features,
     )
+    utility = Utility()
 
     trained_model = model.train_model(train_dataset, learning_rate=0.0008, epochs=27)
 
@@ -312,7 +311,7 @@ if __name__ == '__main__':
     item_data_tensor = tf.convert_to_tensor(item_data_preprocessed, dtype=tf.float32)
     item_embeddings = trained_model.item_embedding(item_data_tensor)
 
-    user_count_dict = get_item_user_counts(original_data, days_limit=days_limit)
+    user_count_dict = utility.get_item_user_counts(original_data, days_limit=days_limit)
 
     new_user = {
         source: 'Web Form',
@@ -323,18 +322,15 @@ if __name__ == '__main__':
 
     top_3_items = model.recommend_items_for_new_user (
     new_user, 
-    model, 
     user_preprocessor.ohe, 
     user_preprocessor.scaler, 
     item_embeddings,
     item_data,  
-    user_count_dict,  
-    threshold=lead_count_threshold,  
-    top_k=top_k
+    user_count_dict
     )
     print(top_3_items)
 
-    item_embeddings = automate_feedback_and_update_gradients(
+    item_embeddings = utility.automate_feedback_and_update_gradients(
         new_user,               
         top_3_items,       
         model,                  
@@ -345,3 +341,13 @@ if __name__ == '__main__':
         item_preprocessor.scaler,
         item_data_tensor
     )
+
+    top_3_items = model.recommend_items_for_new_user (
+    new_user, 
+    user_preprocessor.ohe, 
+    user_preprocessor.scaler, 
+    item_embeddings,
+    item_data,  
+    user_count_dict
+    )
+    print(top_3_items)

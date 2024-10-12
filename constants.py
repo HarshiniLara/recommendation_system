@@ -12,18 +12,23 @@ avg_revenue_bin = "avg_revenue_bin"
 avg_stage_frequency = "avg_stage_frequency"
 stage_frequency_ratio = "stage_frequency_ratio"
 
+timestamp = "Timestamp"
+account_id = "AccountID"
+deal_id = "DealID"
+stage_probability = "StageProbability"
+lead_count = "LeadCount"
+company = "Company"
+name = "Name"
+industry = "Industry"
+gender = "Gender"
+feedback = "feedback"
+stage_count = "stage_count"
+avg_headcount = "avg_headcount"
+avg_revenue = "avg_revenue"
+total_stage_count = "total_stage_count" 
+avg_total_stage_util = "avg_total_stage_util"
+interaction = "interaction"
+
 lead_count_threshold = 3
 top_k = 3
 days_limit = 7
-
-# USER_CATEGORICAL_COLUMNS = ['Source', 'Stage']
-# USER_NUMERICAL_COLUMNS = ['Headcount', 'AnnualRevenue']
-
-# ITEM_CATEGORICAL_COLUMNS = ['Department', 'SalesRepID']
-# ITEM_NUMERICAL_COLUMNS = ['YearsOfExperience']
-# ITEM_CATEGORICAL_ENGINEERED_FEATURES = ['avg_headcount_bin', 'avg_revenue_bin']
-# ITEM_NUMERICAL_ENGINEERED_FEATURES = ['avg_stage_frequency', 'stage_frequency_ratio']
-
-# LEAD_COUNT_THRESHOLD = 3
-# TOP_K = 3
-# DAYS_LIMIT = 7
