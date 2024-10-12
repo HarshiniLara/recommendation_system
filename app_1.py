@@ -296,7 +296,6 @@ if st.session_state.top_3_sales_reps is not None:
     if st.button('Provide Feedback'):
         st.subheader("Feedback Section")
         st.session_state.feedback_collected = True
-    # if st.session_state.feedback_options is not None:
     if st.session_state.feedback_collected:
         user_feedback = collect_user_feedback(st.session_state.top_3_sales_reps)
         if st.button('Apply Feedback'):
@@ -393,3 +392,12 @@ def plot_sales_rep_assignment_count(merged_df, sales_rep_df):
 
 plot_sales_rep_assignment_count(merged_dataset, sales_rep)
 
+image1_path = "b_feedback.png"
+image2_path = "a_feedback.png"
+
+col1, col2 = st.columns(2)
+
+with col1:
+    st.image(image1_path, caption="Before feedback", use_column_width=True)
+with col2:
+    st.image(image2_path, caption="After feedback", use_column_width=True)
