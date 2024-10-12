@@ -28,6 +28,7 @@ avg_revenue = "avg_revenue"
 total_stage_count = "total_stage_count" 
 avg_total_stage_util = "avg_total_stage_util"
 interaction = "interaction"
+cos_sim_score = "Cosine_Similarity_Score"
 
 lead_count_threshold = 3
 top_k = 3
